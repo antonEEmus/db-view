@@ -1,0 +1,20 @@
+#ifndef DB_VIEW_DB_H
+#define DB_VIEW_DB_H
+
+#include <stdint.h>
+
+#define HEADER_MAGIC_VALUE 0xDB
+
+typedef struct db_header_t {
+    uint16_t magic_value;
+    uint16_t version;
+    uint16_t count;
+    uint32_t file_size;
+} db_header_t;
+
+void init_db_header(db_header_t *header);
+int validate_db_header(const db_header_t *header);
+int read_db_header(int db_fd, db_header_t *header);
+int write_db_header(int db_fd, db_header_t *header);
+
+#endif //DB_VIEW_DB_H
