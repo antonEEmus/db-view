@@ -2,7 +2,9 @@ TARGET = bin/db-view
 SRC = $(wildcard src/*.c)
 OBJ = $(patsubst src/%.c, obj/%.o, $(SRC))
 
-run: clean default
+build: clean default
+
+run: build
 	./$(TARGET)
 
 default: $(TARGET)
