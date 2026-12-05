@@ -2,6 +2,7 @@
 #define DB_VIEW_DB_H
 
 #include <stdint.h>
+#include "../header/common.h"
 
 #define HEADER_MAGIC_VALUE 0xDB
 
@@ -12,9 +13,17 @@ typedef struct db_header_t {
     uint32_t file_size;
 } db_header_t;
 
+typedef struct employee_t {
+    char name[256];
+    char address[256];
+    uint32_t hours;
+} employee_t;
+
 void init_db_header(db_header_t *header);
-int validate_db_header(const db_header_t *header);
-int read_db_header(int db_fd, db_header_t *header);
-int write_db_header(int db_fd, db_header_t *header);
+status_t validate_db_header(const db_header_t *header);
+status_t read_db_header(int db_fd, db_header_t *header);
+status_t read_employees(int db_fd, const db_header_t *header, employee_t **employees_out);
+status_t add_employee(int db_fd, db_header_t *header, employee_t **employees, char *add_str);
+status_t write_db(int db_fd, db_header_t *header, employee_t *employees);
 
 #endif //DB_VIEW_DB_H

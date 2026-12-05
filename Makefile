@@ -4,8 +4,8 @@ OBJ = $(patsubst src/%.c, obj/%.o, $(SRC))
 
 build: clean default
 
-run: build
-	./$(TARGET)
+run:
+	./$(TARGET) -f ./file.db -n
 
 default: $(TARGET)
 

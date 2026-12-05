@@ -1,10 +1,12 @@
 #include "../header/db.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <arpa/inet.h>
+#include <string.h>
 
-#include "../header/common.h"
+static status_t parse_employee(char *employee_str, employee_t *employee_out);
 
 void init_db_header(db_header_t *header) {
     if (header == NULL) {
@@ -16,11 +18,9 @@ void init_db_header(db_header_t *header) {
     header->file_size = sizeof(db_header_t);
 }
 
-int validate_db_header(const db_header_t *header) {
-    if (header == NULL) {
-        printf("Invalid header pointer\n");
-        return STATUS_ERROR;
-    }
+status_t validate_db_header(const db_header_t *header) {
+    if (header == NULL)
+        return STATUS_BAD_INPUT;
     if (header->magic_value != HEADER_MAGIC_VALUE) {
         printf("Invalid db header magic value: %d\n", header->magic_value);
         return STATUS_ERROR;
@@ -36,15 +36,11 @@ int validate_db_header(const db_header_t *header) {
     return STATUS_SUCCESS;
 }
 
-int read_db_header(int db_fd, db_header_t *header) {
-    if (db_fd < 0) {
-        printf("Invalid db file descriptor: %d\n", db_fd);
-        return STATUS_ERROR;
-    }
-    if (header == NULL) {
-        printf("Invalid header pointer\n");
-        return STATUS_ERROR;
-    }
+status_t read_db_header(int db_fd, db_header_t *header) {
+    if (db_fd < 0)
+        return STATUS_BAD_FD;
+    if (header == NULL)
+        return STATUS_BAD_INPUT;
     if (read(db_fd, header, sizeof(db_header_t)) != sizeof(db_header_t)) {
         perror("read");
         return STATUS_ERROR;
@@ -53,24 +49,49 @@ int read_db_header(int db_fd, db_header_t *header) {
     header->magic_value = ntohs(header->magic_value);
     header->version = ntohs(header->version);
     header->count = ntohs(header->count);
-    header->file_size= ntohl(header->file_size);
+    header->file_size = ntohl(header->file_size);
     return STATUS_SUCCESS;
 }
 
-int write_db_header(int db_fd, db_header_t *header) {
-    if (db_fd < 0) {
-        printf("Invalid db file descriptor: %d\n", db_fd);
-        return STATUS_ERROR;
-    }
-    if (header == NULL) {
-        printf("Invalid header pointer\n");
-        return STATUS_ERROR;
+status_t read_employees(int db_fd, const db_header_t *header, employee_t **employees_out) {
+    if (db_fd < 0)
+        return STATUS_BAD_FD;
+    if (header == NULL || header->count < 0)
+        return STATUS_BAD_INPUT;
+
+    if (header->count == 0) {
+        free(*employees_out);
+        *employees_out = NULL;
+        return STATUS_SUCCESS;
     }
 
+    employee_t *employees = calloc(header->count, sizeof(employee_t));
+    if (employees == NULL)
+        return STATUS_MEMORY_FAILURE;
+
+    const size_t bytes = sizeof(employee_t) * header->count;
+    if (bytes != read(db_fd, employees, bytes)) {
+        perror("read");
+        return STATUS_ERROR;
+    }
+    for (uint32_t i = 0; i < header->count; i++)
+        employees[i].hours = ntohl(employees[i].hours);
+
+    *employees_out = employees;
+    return STATUS_SUCCESS;
+}
+
+status_t write_db(int db_fd, db_header_t *header, employee_t *employees) {
+    if (db_fd < 0)
+        return STATUS_BAD_FD;
+    if (header == NULL)
+        return STATUS_BAD_INPUT;
+
+    size_t real_count = header->count;
     header->magic_value = htons(header->magic_value);
     header->version = htons(header->version);
     header->count = htons(header->count);
-    header->file_size= htonl(header->file_size);
+    header->file_size= htonl(sizeof(db_header_t) + sizeof(employee_t) * real_count);
 
     if (lseek(db_fd, SEEK_SET, 0) != 0) {
         perror("lseek");
@@ -80,6 +101,53 @@ int write_db_header(int db_fd, db_header_t *header) {
         perror("write");
         return STATUS_ERROR;
     }
+    for (int i = 0; i < real_count; i++) {
+        employees[i].hours = htonl(employees[i].hours);
+        if (write(db_fd, &employees[i], sizeof(employee_t)) != sizeof(employee_t)) {
+            perror("write");
+            return STATUS_ERROR;
+        }
+    }
 
+    return STATUS_SUCCESS;
+}
+
+status_t add_employee(int db_fd, db_header_t *header, employee_t **employees, char *add_str) {
+    if (db_fd < 0)
+        return STATUS_BAD_FD;
+    if (header == NULL || employees == NULL || add_str == NULL)
+        return STATUS_BAD_INPUT;
+
+    employee_t *e = *employees;
+    e = realloc(e, sizeof(employee_t) * header->count + 1);
+    if (e == NULL)
+        return STATUS_MEMORY_FAILURE;
+
+    employee_t *new_employee = &e[header->count - 1];
+    if (parse_employee(add_str, new_employee) != STATUS_SUCCESS) {
+        printf("Error parsing new employee\n");
+        return STATUS_ERROR;
+    }
+    *employees = e;
+    header->count++;
+    printf("New employee, name: %s, address: %s, hours: %d\n", new_employee->name, new_employee->address, new_employee->hours);
+
+    return STATUS_SUCCESS;
+}
+
+inline status_t parse_employee(char *employee_str, employee_t *employee_out) {
+    char *name = strtok(employee_str, ",");
+    if (name == NULL)
+        return STATUS_ERROR;
+    char *address = strtok(NULL, ",");
+    if (address == NULL)
+        return STATUS_ERROR;
+    char *hours_str = strtok(NULL, ",");
+    if (hours_str == NULL)
+        return STATUS_ERROR;
+
+    strncpy(employee_out->name, name, sizeof(employee_out->name) - 1);
+    strncpy(employee_out->address, address, sizeof(employee_out->address) - 1);
+    employee_out->hours = atoi(hours_str);
     return STATUS_SUCCESS;
 }
