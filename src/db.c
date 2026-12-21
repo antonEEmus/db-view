@@ -29,7 +29,7 @@ status_t validate_db_header(const db_header_t *header) {
         printf("Invalid db version: %d\n", header->version);
         return STATUS_ERROR;
     }
-    if (header->file_size != sizeof(db_header_t)) {
+    if (header->file_size != sizeof(db_header_t) + sizeof(employee_t) * header->count) {
         printf("Invalid db file size: %d\n", header->file_size);
         return STATUS_ERROR;
     }
@@ -41,7 +41,9 @@ status_t read_db_header(int db_fd, db_header_t *header) {
         return STATUS_BAD_FD;
     if (header == NULL)
         return STATUS_BAD_INPUT;
-    if (read(db_fd, header, sizeof(db_header_t)) != sizeof(db_header_t)) {
+
+    size_t bytes_read = read(db_fd, header, sizeof(db_header_t));
+    if (bytes_read == -1) {
         perror("read");
         return STATUS_ERROR;
     }
@@ -69,16 +71,31 @@ status_t read_employees(int db_fd, const db_header_t *header, employee_t **emplo
     if (employees == NULL)
         return STATUS_MEMORY_FAILURE;
 
-    const size_t bytes = sizeof(employee_t) * header->count;
-    if (bytes != read(db_fd, employees, bytes)) {
+    const size_t bytes_read = read(db_fd, employees, sizeof(employee_t) * header->count);
+    if (bytes_read == -1) {
         perror("read");
         return STATUS_ERROR;
     }
     for (uint32_t i = 0; i < header->count; i++)
-        employees[i].hours = ntohl(employees[i].hours);
+        employees[i].salary = ntohl(employees[i].salary);
 
     *employees_out = employees;
     return STATUS_SUCCESS;
+}
+
+void list_employees(const db_header_t *header, employee_t *employees) {
+    printf("Total employee count: %d\n", header->count);
+    printf("\n");
+    if (header->count == 0) {
+        printf("No employees found in this database file.\n");
+        return;
+    }
+    for (int i = 0; i < header->count; i++) {
+        printf("Employee %d\n", i + 1);
+        printf("\t Name: %s\n", employees[i].name);
+        printf("\t Address: %s\n", employees[i].address);
+        printf("\t Salary (in USD): %d\n", employees[i].salary);
+    }
 }
 
 status_t write_db(int db_fd, db_header_t *header, employee_t *employees) {
@@ -93,7 +110,7 @@ status_t write_db(int db_fd, db_header_t *header, employee_t *employees) {
     header->count = htons(header->count);
     header->file_size= htonl(sizeof(db_header_t) + sizeof(employee_t) * real_count);
 
-    if (lseek(db_fd, SEEK_SET, 0) != 0) {
+    if (lseek(db_fd, SEEK_SET, 0) == -1) {
         perror("lseek");
         return STATUS_ERROR;
     }
@@ -102,7 +119,7 @@ status_t write_db(int db_fd, db_header_t *header, employee_t *employees) {
         return STATUS_ERROR;
     }
     for (int i = 0; i < real_count; i++) {
-        employees[i].hours = htonl(employees[i].hours);
+        employees[i].salary = htonl(employees[i].salary);
         if (write(db_fd, &employees[i], sizeof(employee_t)) != sizeof(employee_t)) {
             perror("write");
             return STATUS_ERROR;
@@ -123,14 +140,13 @@ status_t add_employee(int db_fd, db_header_t *header, employee_t **employees, ch
     if (e == NULL)
         return STATUS_MEMORY_FAILURE;
 
-    employee_t *new_employee = &e[header->count - 1];
+    employee_t *new_employee = &e[header->count];
     if (parse_employee(add_str, new_employee) != STATUS_SUCCESS) {
         printf("Error parsing new employee\n");
         return STATUS_ERROR;
     }
     *employees = e;
     header->count++;
-    printf("New employee, name: %s, address: %s, hours: %d\n", new_employee->name, new_employee->address, new_employee->hours);
 
     return STATUS_SUCCESS;
 }
@@ -142,12 +158,12 @@ inline status_t parse_employee(char *employee_str, employee_t *employee_out) {
     char *address = strtok(NULL, ",");
     if (address == NULL)
         return STATUS_ERROR;
-    char *hours_str = strtok(NULL, ",");
-    if (hours_str == NULL)
+    char *salary_str = strtok(NULL, ",");
+    if (salary_str == NULL)
         return STATUS_ERROR;
 
     strncpy(employee_out->name, name, sizeof(employee_out->name) - 1);
     strncpy(employee_out->address, address, sizeof(employee_out->address) - 1);
-    employee_out->hours = atoi(hours_str);
+    employee_out->salary = atoi(salary_str);
     return STATUS_SUCCESS;
 }
