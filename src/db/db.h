@@ -2,7 +2,7 @@
 #define DB_VIEW_DB_H
 
 #include <stdint.h>
-#include "../header/common.h"
+#include "../common.h"
 
 #define HEADER_MAGIC_VALUE 0xDB
 

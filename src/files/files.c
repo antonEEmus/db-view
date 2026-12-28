@@ -1,9 +1,7 @@
-#include "../header/files.h"
+#include "../inc.h"
 #include <unistd.h>
 #include <fcntl.h>
 #include <stdio.h>
-
-#include "../header/common.h"
 
 int create_db_file(const char *filePath) {
     int fd = open(filePath, O_RDONLY);

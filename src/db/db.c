@@ -1,4 +1,4 @@
-#include "../header/db.h"
+#include "../inc.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,8 +19,7 @@ void init_db_header(db_header_t *header) {
 }
 
 status_t validate_db_header(const db_header_t *header) {
-    if (header == NULL)
-        return STATUS_BAD_INPUT;
+    if (header == NULL) return STATUS_BAD_INPUT;
     if (header->magic_value != HEADER_MAGIC_VALUE) {
         printf("Invalid db header magic value: %d\n", header->magic_value);
         return STATUS_ERROR;
@@ -37,13 +36,11 @@ status_t validate_db_header(const db_header_t *header) {
 }
 
 status_t read_db_header(int db_fd, db_header_t *header) {
-    if (db_fd < 0)
-        return STATUS_BAD_FD;
-    if (header == NULL)
-        return STATUS_BAD_INPUT;
+    if (db_fd < 0) return STATUS_BAD_FD;
+    if (header == NULL) return STATUS_BAD_INPUT;
 
-    size_t bytes_read = read(db_fd, header, sizeof(db_header_t));
-    if (bytes_read == -1) {
+    int bytes_read = read(db_fd, header, sizeof(db_header_t));
+    if (bytes_read < 0) {
         perror("read");
         return STATUS_ERROR;
     }
@@ -56,10 +53,8 @@ status_t read_db_header(int db_fd, db_header_t *header) {
 }
 
 status_t read_employees(int db_fd, const db_header_t *header, employee_t **employees_out) {
-    if (db_fd < 0)
-        return STATUS_BAD_FD;
-    if (header == NULL || header->count < 0)
-        return STATUS_BAD_INPUT;
+    if (db_fd < 0) return STATUS_BAD_FD;
+    if (header == NULL) return STATUS_BAD_INPUT;
 
     if (header->count == 0) {
         free(*employees_out);
@@ -71,8 +66,8 @@ status_t read_employees(int db_fd, const db_header_t *header, employee_t **emplo
     if (employees == NULL)
         return STATUS_MEMORY_FAILURE;
 
-    const size_t bytes_read = read(db_fd, employees, sizeof(employee_t) * header->count);
-    if (bytes_read == -1) {
+    int bytes_read = read(db_fd, employees, sizeof(employee_t) * header->count);
+    if (bytes_read < 0) {
         perror("read");
         return STATUS_ERROR;
     }
@@ -118,7 +113,7 @@ status_t write_db(int db_fd, db_header_t *header, employee_t *employees) {
         perror("write");
         return STATUS_ERROR;
     }
-    for (int i = 0; i < real_count; i++) {
+    for (size_t i = 0; i < real_count; i++) {
         employees[i].salary = htonl(employees[i].salary);
         if (write(db_fd, &employees[i], sizeof(employee_t)) != sizeof(employee_t)) {
             perror("write");

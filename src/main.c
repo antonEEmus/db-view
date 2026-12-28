@@ -2,11 +2,9 @@
 #include <getopt.h>
 #include <unistd.h>
 #include <stdbool.h>
-#include "../header/common.h"
-#include "../header/db.h"
-#include "../header/files.h"
-// #include "db.c"
-// #include "files.c"
+
+#define IMPLEMENTATION
+#include "inc.h"
 
 static void print_usage(char *argv[]);
 
@@ -22,7 +20,7 @@ int main(int argc, char** argv) {
     employee_t *employees = NULL;
 
     char c;
-    while ((c = getopt(argc, argv, "nf:a:l")) != -1) {
+    while ((c = (char) getopt(argc, argv, "nf:a:l")) != -1) {
         switch (c) {
             case 'n':
                 is_new_file = true;
