@@ -24,6 +24,7 @@ status_t validate_db_header(const db_header_t *header);
 status_t read_db_header(int db_fd, db_header_t *header);
 status_t read_employees(int db_fd, const db_header_t *header, employee_t **employees_out);
 status_t add_employee(int db_fd, db_header_t *header, employee_t **employees, char *add_str);
+status_t update_employee(int db_fd, db_header_t *header, employee_t **employees, char *name, char *update_str);
 status_t write_db(int db_fd, db_header_t *header, employee_t *employees);
 void list_employees(const db_header_t *header, employee_t *employees);
 

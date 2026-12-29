@@ -6,6 +6,7 @@
 #include "files/files.h"
 
 #ifdef IMPLEMENTATION
+#include "args.c"
 #include "db/db.c"
 #include "files/files.c"
 #endif

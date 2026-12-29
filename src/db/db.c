@@ -125,15 +125,12 @@ status_t write_db(int db_fd, db_header_t *header, employee_t *employees) {
 }
 
 status_t add_employee(int db_fd, db_header_t *header, employee_t **employees, char *add_str) {
-    if (db_fd < 0)
-        return STATUS_BAD_FD;
-    if (header == NULL || employees == NULL || add_str == NULL)
-        return STATUS_BAD_INPUT;
+    if (db_fd < 0) return STATUS_BAD_FD;
+    if (header == NULL || employees == NULL || add_str == NULL) return STATUS_BAD_INPUT;
 
     employee_t *e = *employees;
     e = realloc(e, sizeof(employee_t) * header->count + 1);
-    if (e == NULL)
-        return STATUS_MEMORY_FAILURE;
+    if (e == NULL) return STATUS_MEMORY_FAILURE;
 
     employee_t *new_employee = &e[header->count];
     if (parse_employee(add_str, new_employee) != STATUS_SUCCESS) {
@@ -143,6 +140,29 @@ status_t add_employee(int db_fd, db_header_t *header, employee_t **employees, ch
     *employees = e;
     header->count++;
 
+    return STATUS_SUCCESS;
+}
+
+status_t update_employee(int db_fd, db_header_t *header, employee_t **employees, char *name, char *update_str) {
+    if (db_fd < 0) return STATUS_BAD_FD;
+    if (header == NULL || employees == NULL || name == NULL || update_str == NULL) return STATUS_BAD_INPUT;
+
+    employee_t *new_employee = NULL;
+    for (size_t i = 0; i < header->count; i++) {
+        if (strcmp(name, (*employees)[i].name) == 0) {
+            new_employee = *employees + i;
+            break;
+        }
+    }
+    if (new_employee == NULL) {
+        printf("Could not find employee with the name: %s\n", name);
+        return STATUS_ERROR;
+    }
+
+    if (parse_employee(update_str, new_employee) != STATUS_SUCCESS) {
+        printf("Error parsing new employee\n");
+        return STATUS_ERROR;
+    }
     return STATUS_SUCCESS;
 }
 
