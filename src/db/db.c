@@ -8,6 +8,8 @@
 
 static status_t parse_employee(char *employee_str, employee_t *employee_out);
 
+static int find_by_name(size_t count, employee_t *employees, char *name);
+
 void init_db_header(db_header_t *header) {
     if (header == NULL) {
         return;
@@ -79,12 +81,13 @@ status_t read_employees(int db_fd, const db_header_t *header, employee_t **emplo
 }
 
 void list_employees(const db_header_t *header, employee_t *employees) {
-    printf("Total employee count: %d\n", header->count);
-    printf("\n");
     if (header->count == 0) {
         printf("No employees found in this database file.\n");
         return;
     }
+
+    printf("Total employee count: %d\n", header->count);
+    printf("\n");
     for (int i = 0; i < header->count; i++) {
         printf("Employee %d\n", i + 1);
         printf("\t Name: %s\n", employees[i].name);
@@ -124,20 +127,20 @@ status_t write_db(int db_fd, db_header_t *header, employee_t *employees) {
     return STATUS_SUCCESS;
 }
 
-status_t add_employee(int db_fd, db_header_t *header, employee_t **employees, char *add_str) {
+status_t add_employee(int db_fd, db_header_t *header, employee_t **employees_ptr, char *add_str) {
     if (db_fd < 0) return STATUS_BAD_FD;
-    if (header == NULL || employees == NULL || add_str == NULL) return STATUS_BAD_INPUT;
+    if (header == NULL || employees_ptr == NULL || add_str == NULL) return STATUS_BAD_INPUT;
 
-    employee_t *e = *employees;
-    e = realloc(e, sizeof(employee_t) * header->count + 1);
-    if (e == NULL) return STATUS_MEMORY_FAILURE;
+    employee_t *employees = *employees_ptr;
+    employees = realloc(employees, sizeof(employee_t) * header->count + 1);
+    if (employees == NULL) return STATUS_MEMORY_FAILURE;
 
-    employee_t *new_employee = &e[header->count];
+    employee_t *new_employee = &employees[header->count];
     if (parse_employee(add_str, new_employee) != STATUS_SUCCESS) {
         printf("Error parsing new employee\n");
         return STATUS_ERROR;
     }
-    *employees = e;
+    *employees_ptr = employees;
     header->count++;
 
     return STATUS_SUCCESS;
@@ -147,23 +150,50 @@ status_t update_employee(int db_fd, db_header_t *header, employee_t **employees,
     if (db_fd < 0) return STATUS_BAD_FD;
     if (header == NULL || employees == NULL || name == NULL || update_str == NULL) return STATUS_BAD_INPUT;
 
-    employee_t *new_employee = NULL;
-    for (size_t i = 0; i < header->count; i++) {
-        if (strcmp(name, (*employees)[i].name) == 0) {
-            new_employee = *employees + i;
-            break;
-        }
-    }
-    if (new_employee == NULL) {
+    int idx = find_by_name(header->count, *employees, name);
+    if (idx < 0) {
         printf("Could not find employee with the name: %s\n", name);
         return STATUS_ERROR;
     }
+    employee_t *new_employee = *employees + idx;
 
     if (parse_employee(update_str, new_employee) != STATUS_SUCCESS) {
         printf("Error parsing new employee\n");
         return STATUS_ERROR;
     }
     return STATUS_SUCCESS;
+}
+
+status_t remove_employee(int db_fd, db_header_t *header, employee_t **employees_ptr, char *name) {
+    if (db_fd < 0) return STATUS_BAD_FD;
+    if (header == NULL || employees_ptr == NULL || name == NULL) return STATUS_BAD_INPUT;
+    employee_t *employees = *employees_ptr;
+
+    int removed_idx = find_by_name(header->count, employees, name);
+    if (removed_idx < 0) {
+        printf("Could not find employee with the name: %s\n", name);
+        return STATUS_ERROR;
+    }
+
+    employee_t *new_employees = calloc(header->count - 1, sizeof(employee_t));
+    int idx = 0, new_idx = 0;
+    while (idx < header->count) {
+        if (idx != removed_idx) {
+            new_employees[new_idx] = employees[idx];
+            new_idx++;
+        }
+        idx++;
+    }
+
+    header->count--;
+    *employees_ptr = new_employees;
+    return STATUS_SUCCESS;
+}
+
+inline int find_by_name(size_t count, employee_t *employees, char *name) {
+    for (unsigned int i = 0; i < count; i++)
+        if (strcmp(name, employees[i].name) == 0) return i;
+    return -1;
 }
 
 inline status_t parse_employee(char *employee_str, employee_t *employee_out) {

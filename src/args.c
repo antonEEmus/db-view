@@ -13,6 +13,7 @@ typedef struct args_t {
     bool should_list;
     bool should_read;
     bool should_write;
+    bool should_remove;
 } args_t;
 
 static const struct option arg_options[] = {
@@ -20,8 +21,9 @@ static const struct option arg_options[] = {
     { .name = "file-path", .has_arg = required_argument, .flag = 0, .val = 'f' },
     { .name = "add",       .has_arg = required_argument, .flag = 0, .val = 'a' },
     { .name = "update",    .has_arg = required_argument, .flag = 0, .val = 'u' },
-    { .name = "name",      .has_arg = required_argument, .flag = 0, .val = 0 },
     { .name = "list",      .has_arg = no_argument,       .flag = 0, .val = 'l' },
+    { .name = "remove",    .has_arg = no_argument,       .flag = 0, .val = 'r' },
+    { .name = "name",      .has_arg = required_argument, .flag = 0, .val = 0 },
     { .name = 0,           .has_arg = 0,                 .flag = 0, .val = 0 },
 };
 
@@ -63,6 +65,10 @@ status_t parse_args(int argc, char **argv, args_t *args) {
             case 'l':
                 args->should_list = true;
                 args->should_read = true;
+                break;
+            case 'r':
+                args->should_remove = true;
+                args->should_write = true;
                 break;
             case 0:
                 opt = arg_options[option_index];

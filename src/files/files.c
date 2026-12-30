@@ -8,12 +8,12 @@ int create_db_file(const char *file_path) {
     if (fd != -1) {
         close(fd);
         printf("File already exists\n");
-        return STATUS_ERROR;
+        return -1;
     }
     fd = open(file_path, O_RDWR | O_CREAT, 0644);
     if (fd == -1) {
         perror("open");
-        return STATUS_ERROR;
+        return -1;
     }
     return fd;
 }
